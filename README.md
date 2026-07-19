@@ -1,4 +1,4 @@
-##🍋 Lime
+## Lime
 
 
 **Lime** is a security-focused wrapper over Arch Linux AUR helpers (`paru`, `yay`). It intercepts the installation process, performs deep static analysis and heuristic auditing of `PKGBUILD` files before compilation, assigns a granular risk score, and prevents unsafe code execution in your system.
