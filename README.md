@@ -401,33 +401,447 @@ Lime does NOT guarantee absolute safety against 0-day obfuscation vectors. It se
 
 
 
-## For Redditors
 
-Congratulations, you found the hidden boss room. Since some of you spent your weekend conducting a literal linguistic PhD analysis on my em-dashes and emojis, here is your official breakdown:
 
-1. **Yes, the README was heavily blasted with LLM marketing hype.** Why? Because I didn't want to waste 3 hours manually formatting tables and tree diagrams. I used an AI assistant as an advanced IDE to skip the boring routine. If this triggers your weird anti-AI crusader trauma, please go touch some grass or find a job.
-2. **Yes, I read your "expert" analysis of the code.** While 99% of you were crying about emojis and completely ignored the massive **Disclaimer** at the bottom, a few of you actually pointed out real architectural flaws. 
-3. **So, I fixed it.** Lime has now evolved past the hobby-MVP stage:
-   * The "fake sandbox" is now backed by actual kernel-level **Bubblewrap (`bwrap`)** isolation.
-   * The "regex AST" is strictly documented for what it is, and we added a **ShellObfuscationRule** specifically to detect and instantly flag that sneaky `$foo$bar$baz$qux` dynamic code generation trick you tried to flex with.
-   * The TOCTOU window is dead. Lime now clones the verified PKGBUILD to a secure `/tmp/` directory and forces `makepkg` to compile directly from there. No more double-hashing, no more race conditions.
 
-Thanks for the free security audit and the temporary shadowban, you absolute nerds. Your paranoid tech-detective routine actually made this tool ten times better. 
 
-And no, I am still not deleting Hatsune Miku from the git history. but 
-Somewhere, a student who wrote those long dashes in an online exam shot himself, as did a grandmother who loved writing emojis
 
-You guys love to scream 'AI slop! Ctrl+C Ctrl+V without understanding!' like you're some kind of cyber-monks living in a digital monastery. But let’s be real for a second and look at the absolute peak hypocrisy here:
 
-Clicking 'Next -> Next -> I Agree' on a 100-page corporate Terms of Service and data-mining privacy policy without reading a single word? 'Well, that's different, everyone does it!'
 
-Blindsidedly hitting 'Enter' when your AUR helper asks if you want to inspect a sketchy PKGBUILD, completely trusting a random maintainer named xX_LinuxLover_Xx? 'Well, the community probably checked it (maybe)...'
 
-A guy uses an AI assistant for code? 'HE'S A WITCH! BURN HIM AT THE STAKE! HE'S USING COPIED CODE!'
 
-If you are so pure and terrified of automation, why stop at AI? Uninstall your modern IDEs. Disable syntax highlighting, code completion, and linters. Go back to writing your code in raw ed or on paper punch cards. Why use Google to find an answer in 3 seconds when you could travel to a library and read an encyclopedia?
 
-You're micro-analyzing my em-dashes and emojis like you're writing a PhD thesis on 'AI-induced punctuation decay,' while 99% of you haven't even read the giant  Disclaimer at the bottom of the README. It literally says Lime is a lightweight heuristic filter, not an enterprise silver bullet.
 
-But sure, go on, celebrate your 'victory' over the AI bot while blindly updating your system with uninspected code. Stay safe, clean your READMEs, and please, go touch some grass or find a job.
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+For Redditors (The PG-13 / Moderator-Friendly Edition)
+
+Congratulations, you found the hidden boss room. Since some of you spent your weekend doing a forensic linguistics breakdown of my em-dashes and emojis, here is the official changelog for the drama:
+• Yes, I used an LLM to format the initial README. Not because I can't write, but because spending 3 hours manually aligning Markdown tables and ASCII trees is a terrible use of time. I used an AI assistant as an advanced IDE to skip the boring routine.
+• Yes, I read the actual technical feedback. Beneath the 99% noise about punctuation and emojis (and people completely missing the Disclaimer right above this section), a few sharp folks pointed out genuine architectural flaws.
+• So I fixed them. Lime has officially moved past the hobby-MVP stage:
+	• Real Sandboxing: The mock subprocess wrapper is gone, replaced with actual kernel-level Bubblewrap (bwrap) isolation.
+	• No More Regex Illusions: The pattern matching is clearly documented for what it is, and I added ShellObfuscationRule specifically to catch that $foo$bar$baz$qux dynamic variable trick you guys flexed in the comments.
+	• TOCTOU Window Closed: Instead of double-hashing, Lime now clones the verified PKGBUILD into a secured /tmp/ directory and forces makepkg to build strictly from there.
+(Meanwhile, somewhere out there, a student who legitimately uses em-dashes just failed an automated AI detector, and a grandma got banned for using too many emojis).
+Look, I get the skepticism around "AI slop." Nobody wants unverified, copy-pasted garbage—especially in security tools. But let’s be real for a second and look at the peak irony here:
+• Clicking "Next -> Next -> I Agree" on a 100-page corporate Terms of Service and data-mining privacy policy without reading a single word? "Well, that's different, everyone does it!"
+• Blindly hitting Enter when your AUR helper asks if you want to inspect a sketchy PKGBUILD, completely trusting a random maintainer named xX_LinuxLover_Xx? "Well, the community probably checked it (maybe)..."
+• A developer uses an AI assistant to help write and format code? "BURNT AT THE STAKE! AUTOMATION IS HERESY!"
+If we are going to be purists terrified of automation, why stop at AI? Uninstall modern IDEs. Disable syntax highlighting, code completion, and linters. Go back to writing code in raw ed or on paper punch cards. Why use a search engine to find an answer in 3 seconds when you could walk to a library and read an encyclopedia?
+You spent hours micro-analyzing my em-dashes and emojis like you're writing a PhD thesis on "AI-induced punctuation decay," while 99% of the thread didn't even scroll down to the giant Disclaimer. It literally says Lime is a lightweight heuristic filter, not an enterprise silver bullet.
+Thanks for the free security audit (and the temporary shadowban). Your paranoia actually made this tool ten times better. Stay safe, read your PKGBUILDs, and yes—Hatsune Miku is staying in the git history.
+
+(Lol, I wrote this section using AI too).
