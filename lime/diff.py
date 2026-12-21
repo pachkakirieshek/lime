@@ -1,16 +1,17 @@
+from __future__ import annotations
+
 import difflib
-from .cache import load, save
+from .cache import load
 
 
 def get_diff(pkg: str, new: str | None) -> list[str]:
-    """Сравнивает новый PKGBUILD с кэшированным. Если new is None — ничего не делаем."""
+    """Сравнивает новый PKGBUILD с кэшированным, не меняя кэш."""
     if new is None:
         return []
 
     old = load(pkg)
 
     if not old:
-        save(pkg, new)
         return []
 
     diff = difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="")
@@ -36,5 +37,4 @@ def get_diff(pkg: str, new: str | None) -> list[str]:
             if "base64" in low:
                 warn("добавлено base64-декодирование")
 
-    save(pkg, new)
     return warnings

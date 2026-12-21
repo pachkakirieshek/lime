@@ -6,6 +6,9 @@ A full AST for bash requires tree-sitter-bash or bashlex. This module uses
 structural regex-based parsing instead — a deliberate compromise for minimal dependencies. 
 The limitations are explicitly documented here, so you Reddit nitpickers can stop crying.
 """
+
+from __future__ import annotations
+
 import re
 from dataclasses import dataclass, field
 

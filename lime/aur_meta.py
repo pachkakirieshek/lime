@@ -9,6 +9,8 @@ AUR-специфичные проверки через публичный RPC AP
   - История коммитов через cgit (резкие изменения без смены pkgver)
 """
 
+from __future__ import annotations
+
 import re
 import requests
 from urllib.parse import quote

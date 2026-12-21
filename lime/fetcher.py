@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import requests
 from urllib.parse import quote
 from difflib import get_close_matches

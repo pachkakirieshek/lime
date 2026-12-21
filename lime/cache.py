@@ -6,6 +6,8 @@
   <pkgname>.meta   — JSON с {level, risk, ts, hash}
 """
 
+from __future__ import annotations
+
 import os
 import re
 import json

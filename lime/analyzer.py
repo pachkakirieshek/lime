@@ -11,6 +11,8 @@ SKIP integrity детектор, pip/npm global install, unversioned .so.
     Keter   221+
 """
 
+from __future__ import annotations
+
 import re
 from .ast_parser  import parse
 from .graph       import build, scan

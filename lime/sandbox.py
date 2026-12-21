@@ -1,18 +1,8 @@
-"""
-Helper execution wrapper (paru/yay).
+"""Run helper commands with a timeout and optional Bubblewrap isolation.
 
-Honest documentation: This is NOT a process-level sandbox by itself. 
-The actual, hardcore process isolation is handled inside `arch_integration.py` 
-using Bubblewrap (bwrap) with strict security flags:
-  - bwrap --ro-bind / / --unshare-net --tmpfs /tmp ...
-  - This properly unshares network, filesystem, and PID namespaces.
-
-This specific function just triggers paru/yay with a timeout. The name 'sandbox' 
-is preserved strictly for backward compatibility across the codebase. 
-
-We explicitly documented this limitations here, so you Reddit nitpickers can finally 
-stop hyperventilating about 'misleading architecture' and go touch some grass. 
-For real isolation, look at `arch_integration.build_bwrap_command()`.
+This module does not implement process isolation. If Bubblewrap is requested but
+its integration is unavailable, the command is rejected instead of running
+without isolation.
 """
 
 
@@ -50,10 +40,13 @@ def sandbox(
     if use_bwrap:
         try:
             from .arch_integration import build_bwrap_command, is_bwrap_available
-            if is_bwrap_available():
-                actual_cmd = build_bwrap_command(cmd)
         except ImportError:
-            pass
+            print("\n  [lime] Bubblewrap isolation is unavailable; refusing to run.")
+            return _make_failed_process(cmd, code=127)
+        if not is_bwrap_available():
+            print("\n  [lime] Bubblewrap is unavailable; refusing to run.")
+            return _make_failed_process(cmd, code=127)
+        actual_cmd = build_bwrap_command(cmd)
 
     try:
         return subprocess.run(actual_cmd, timeout=timeout)

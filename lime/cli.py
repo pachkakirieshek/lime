@@ -11,10 +11,11 @@ CLI точка входа.
 
 Флаги:
   --verbose / -v          — подробный вывод (с объяснениями)
-  --json                  — JSON-вывод (для скриптов)
+  --json                  — JSON для audit/list/update/purge; не для установки
   --help / -h             — справка
 """
 
+import json
 import sys
 from .core   import install, audit, list_cached, update_check
 from .cache  import purge_old
@@ -35,7 +36,7 @@ _HELP = f"""
 
 {_c(B, 'ФЛАГИ')}
   -v, --verbose          подробные объяснения каждой находки
-  --json                 вывод в JSON (для скриптов и CI)
+  --json                 JSON для audit, list, update, purge (не для установки)
   -h, --help             эта справка
 
 {_c(B, 'ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ')}
@@ -63,25 +64,33 @@ def main() -> None:
     args = [a for a in args if a not in ("--verbose", "-v", "--json")]
 
     if not args:
+        if as_json:
+            _json_error("Укажите команду для --json.")
         print(t("usage"))
         return
 
     cmd = args[0]
+    json_commands = {"audit", "list", "update", "purge"}
+    if as_json and cmd not in json_commands:
+        _json_error("--json поддерживается только для audit, list, update и purge.")
 
     # lime list
     if cmd == "list":
-        list_cached()
+        list_cached(as_json=as_json)
         return
 
     # lime update
     if cmd == "update":
-        update_check()
+        update_check(as_json=as_json)
         return
 
     # lime purge
     if cmd == "purge":
         removed = purge_old()
-        print(f"\n  Удалено файлов из кэша: {removed}\n")
+        if as_json:
+            print(json.dumps({"command": "purge", "removed": removed}, ensure_ascii=False))
+        else:
+            print(f"\n  Удалено файлов из кэша: {removed}\n")
         return
 
     # lime -S <пакет>
@@ -95,13 +104,20 @@ def main() -> None:
     # lime audit <пакет>
     if cmd == "audit":
         if len(args) < 2:
+            if as_json:
+                _json_error("Для audit нужен пакет.")
             print(t("usage"))
             return
-        audit(args[1], verbose=verbose)
+        audit(args[1], verbose=verbose, as_json=as_json)
         return
 
     # lime <пакет>
     install(cmd, verbose=verbose)
+
+
+def _json_error(message: str) -> None:
+    print(json.dumps({"error": message}, ensure_ascii=False))
+    raise SystemExit(2)
 
 
 if __name__ == "__main__":
