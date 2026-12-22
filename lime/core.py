@@ -35,7 +35,9 @@ def detect_helper() -> str | None:
     return None
 
 
-def install(pkg: str, verbose: bool = False) -> None:
+def install(
+    pkg: str, verbose: bool = False, *, allow_fallback: bool = False,
+) -> None:
     if pkg.lower() in WHITELIST:
         print(format_whitelist_skip(pkg))
         helper = detect_helper()
@@ -87,9 +89,12 @@ def install(pkg: str, verbose: bool = False) -> None:
     success, msg = install_from_verified(pkg, pkgbuild)
     if not success:
         print(f"\n  [lime] makepkg не сработал: {msg}")
-        print("  [lime] Fallback: устанавливаем через paru/yay.")
-        print("  [lime] ПРЕДУПРЕЖДЕНИЕ: paru/yay скачает PKGBUILD самостоятельно.")
-        print("  [lime] Если это критично — установи base-devel и используй makepkg.\n")
+        if not allow_fallback:
+            print("  [lime] Установка остановлена: fallback отключён. "
+                  "Для повторной загрузки через paru/yay передайте --allow-fallback.")
+            raise SystemExit(1)
+        print("  [lime] ПРЕДУПРЕЖДЕНИЕ: paru/yay заново скачает PKGBUILD; "
+              "проверенная копия использоваться не будет.")
         helper = detect_helper()
         if helper:
             sandbox([helper, "-S", pkg])
@@ -100,7 +105,14 @@ def install(pkg: str, verbose: bool = False) -> None:
 
 
 def audit(pkg: str, verbose: bool = False, *, as_json: bool = False) -> None:
-    pkgbuild = fetch_pkgbuild(pkg)
+    try:
+        pkgbuild = fetch_pkgbuild(pkg)
+    except Exception as exc:
+        if as_json:
+            print(json.dumps({"command": "audit", "package": pkg, "error": str(exc)}, ensure_ascii=False))
+        else:
+            print(f"Не удалось получить PKGBUILD: {exc}")
+        raise SystemExit(1)
     if pkgbuild is None:
         suggestions = search_similar(pkg)
         if as_json:
@@ -110,8 +122,8 @@ def audit(pkg: str, verbose: bool = False, *, as_json: bool = False) -> None:
                 "found": False,
                 "suggestions": suggestions,
             }, ensure_ascii=False))
-        else:
-            print(format_suggestions(pkg, suggestions))
+            raise SystemExit(1)
+        print(format_suggestions(pkg, suggestions))
         return
 
     aur_findings = check_aur_reputation(pkg)
@@ -181,6 +193,7 @@ def update_check(*, as_json: bool = False) -> None:
         print(f"\n  Проверяю {len(entries)} пакетов…\n")
     changed = []
     unavailable = []
+    errors = {}
     checked = 0
     for entry in entries:
         pkg = entry.get("pkg", "")
@@ -189,16 +202,24 @@ def update_check(*, as_json: bool = False) -> None:
         checked += 1
         try:
             current_pb = fetch_pkgbuild(pkg)
-        except Exception:
+        except Exception as exc:
             unavailable.append(pkg)
+            errors[pkg] = str(exc)
             if not as_json:
-                print(f"  ?  {pkg} — не удалось проверить (сеть недоступна?)")
+                print(f"  ?  {pkg} — не удалось проверить: {exc}")
+            continue
+        if current_pb is None:
+            unavailable.append(pkg)
+            errors[pkg] = "PKGBUILD not found in AUR"
+            if not as_json:
+                print(f"  ?  {pkg} — нет PKGBUILD в AUR")
             continue
         previous_pb = load(pkg)
-        if current_pb is None or previous_pb is None:
+        if previous_pb is None:
             unavailable.append(pkg)
+            errors[pkg] = "cached PKGBUILD is missing"
             if not as_json:
-                print(f"  ?  {pkg} — нет данных для сравнения")
+                print(f"  ?  {pkg} — нет кэшированного PKGBUILD")
             continue
         if current_pb != previous_pb:
             changed.append(pkg)
@@ -211,7 +232,10 @@ def update_check(*, as_json: bool = False) -> None:
             "checked": checked,
             "changed": changed,
             "unavailable": unavailable,
+            "errors": errors,
         }, ensure_ascii=False))
+        if errors:
+            raise SystemExit(1)
         return
 
     if not changed:

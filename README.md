@@ -9,7 +9,7 @@
 
 ##  Key Features & Advantages
 
-*  **Verified build copy:** The `makepkg` path builds a local copy of the analyzed `PKGBUILD`. If that path fails, the `paru`/`yay` fallback fetches the package independently and does not preserve this guarantee.
+*  **Verified build copy:** The `makepkg` path builds a local copy of the analyzed `PKGBUILD`. If that path fails, installation stops by default. The opt-in `--allow-fallback` lets `paru`/`yay` fetch the package independently and does not preserve this guarantee.
 
 *  **Unicode normalization:** The analyzer maps a selected set of visually similar characters and removes several zero-width characters. This can help selected pattern checks, but is not a complete Unicode defense.
 
@@ -55,6 +55,8 @@ lime purge
 
 `--json` emits one JSON document for `audit`, `list`, `update`, and `purge`. It is not supported for installation commands.
 
+`--allow-fallback` is opt-in: after a `makepkg` failure, it permits `paru`/`yay` to fetch independently; without it, installation stops.
+
 Use `lime audit package-name --verbose` for explanations. Installation skips analysis
 for built-in whitelisted package names; `audit` still runs the checks.
 
@@ -89,7 +91,7 @@ from its `PKGBUILD`.
 | `plugins.py` | Additional PKGBUILD checks |
 | `graph.py` | Declared dependency scanning |
 | `diff.py` | Heuristic warnings for selected PKGBUILD changes |
-| `sandbox.py` | Subprocess timeouts; Bubblewrap is not implemented in this checkout |
+| `sandbox.py` | Subprocess timeouts; commands run without Bubblewrap process isolation |
 | `output.py` | Terminal reports and cached-package listing |
 
 ## 🌐 Localization
@@ -878,7 +880,7 @@ Congratulations, you found the hidden boss room. Since some of you spent your we
  • So I fixed them. Lime has officially moved past the hobby-MVP stage:
   • Subprocess wrapper: helper commands use timeouts. Bubblewrap isolation is not implemented; requesting it fails closed instead of silently running without isolation.
 	 • No More Regex Illusions: The pattern matching is clearly documented for what it is, and I added ShellObfuscationRule specifically to catch that $foo$bar$baz$qux dynamic variable trick you guys flexed in the comments.
-  • Verified build copy: the makepkg path builds the locally saved, analyzed PKGBUILD. The paru/yay fallback fetches independently, so this does not eliminate every race condition.
+  • Verified build copy: the makepkg path builds the locally saved, analyzed PKGBUILD. Fallback is disabled by default; --allow-fallback permits independent paru/yay fetching and loses that guarantee.
 (Meanwhile, somewhere out there, a student who legitimately uses em-dashes just failed an automated AI detector, and a grandma got banned for using too many emojis).
 
 Look, I get the skepticism around "AI slop." Nobody wants unverified, copy-pasted garbage—especially in security tools. But let’s be real for a second and look at the peak irony here:

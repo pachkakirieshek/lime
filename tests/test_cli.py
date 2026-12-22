@@ -89,6 +89,21 @@ class CliSmokeTests(unittest.TestCase):
             {"command": "purge", "removed": 3},
         )
 
+    def test_allow_fallback_is_forwarded_for_both_install_forms(self) -> None:
+        for args in (["lime", "--allow-fallback", "sample"],
+                     ["lime", "-S", "--allow-fallback", "sample"]):
+            with self.subTest(args=args), patch.object(sys, "argv", args), \
+                 patch("lime.cli.install") as install:
+                main()
+            install.assert_called_once_with("sample", verbose=False, allow_fallback=True)
+
+    def test_json_rejects_allow_fallback(self) -> None:
+        with patch.object(sys, "argv", ["lime", "--json", "--allow-fallback", "sample"]), \
+             redirect_stdout(StringIO()), self.assertRaises(SystemExit) as raised:
+            main()
+
+        self.assertEqual(raised.exception.code, 2)
+
     def test_json_install_is_rejected_before_running_installer(self) -> None:
         with patch.object(sys, "argv", ["lime", "--json", "sample"]):
             with patch("lime.cli.install") as install:

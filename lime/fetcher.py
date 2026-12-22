@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-import requests
+import re
 from urllib.parse import quote
+
+import requests
 from difflib import get_close_matches
 
 
@@ -9,12 +11,15 @@ def fetch_pkgbuild(pkg: str) -> str | None:
     """Возвращает текст PKGBUILD или None если пакет не существует."""
     safe_pkg = quote(pkg, safe="")  # экранируем спецсимволы в имени пакета
     url = f"https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h={safe_pkg}"
-    try:
-        r = requests.get(url, timeout=10)
-        if r.status_code == 200 and r.text.strip():
-            return r.text
-    except requests.RequestException:
-        pass
+    r = requests.get(url, timeout=10)
+    if r.status_code == 200:
+        pkgbuild = r.text
+        if not pkgbuild.strip() or not re.search(r"^pkgname=", pkgbuild, re.M):
+            raise ValueError(f"Invalid PKGBUILD returned for {pkg!r}")
+        return pkgbuild
+    if r.status_code == 404:
+        return None
+    r.raise_for_status()
     return None
 
 

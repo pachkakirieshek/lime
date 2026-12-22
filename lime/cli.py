@@ -12,6 +12,7 @@ CLI точка входа.
 Флаги:
   --verbose / -v          — подробный вывод (с объяснениями)
   --json                  — JSON для audit/list/update/purge; не для установки
+  --allow-fallback        — разрешить paru/yay повторно получить PKGBUILD после ошибки makepkg
   --help / -h             — справка
 """
 
@@ -37,6 +38,7 @@ _HELP = f"""
 {_c(B, 'ФЛАГИ')}
   -v, --verbose          подробные объяснения каждой находки
   --json                 JSON для audit, list, update, purge (не для установки)
+  --allow-fallback       разрешить повторную загрузку через paru/yay при ошибке makepkg
   -h, --help             эта справка
 
 {_c(B, 'ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ')}
@@ -61,7 +63,8 @@ def main() -> None:
     # Флаги
     verbose = "--verbose" in args or "-v" in args
     as_json = "--json" in args
-    args = [a for a in args if a not in ("--verbose", "-v", "--json")]
+    allow_fallback = "--allow-fallback" in args
+    args = [a for a in args if a not in ("--verbose", "-v", "--json", "--allow-fallback")]
 
     if not args:
         if as_json:
@@ -73,6 +76,9 @@ def main() -> None:
     json_commands = {"audit", "list", "update", "purge"}
     if as_json and cmd not in json_commands:
         _json_error("--json поддерживается только для audit, list, update и purge.")
+    if allow_fallback and cmd in json_commands:
+        print("--allow-fallback можно использовать только с установкой.")
+        raise SystemExit(2)
 
     # lime list
     if cmd == "list":
@@ -98,7 +104,7 @@ def main() -> None:
         if len(args) < 2:
             print(t("usage"))
             return
-        install(args[1], verbose=verbose)
+        install(args[1], verbose=verbose, allow_fallback=allow_fallback)
         return
 
     # lime audit <пакет>
@@ -112,7 +118,7 @@ def main() -> None:
         return
 
     # lime <пакет>
-    install(cmd, verbose=verbose)
+    install(cmd, verbose=verbose, allow_fallback=allow_fallback)
 
 
 def _json_error(message: str) -> None:

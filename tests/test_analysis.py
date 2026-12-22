@@ -183,6 +183,58 @@ class AnalysisTests(unittest.TestCase):
             finally:
                 cache.CACHE_DIR = original_cache_dir
 
+    def test_makepkg_failure_does_not_fallback_without_opt_in(self) -> None:
+        with patch.object(core, "fetch_pkgbuild", return_value="pkgname=sample\n"), \
+             patch.object(core, "check_aur_reputation", return_value=[]), \
+             patch.object(core, "check_official_repo_conflict", return_value=None), \
+             patch.object(core, "get_diff", return_value=[]), \
+             patch.object(core, "save"), patch.object(core, "save_meta"), \
+             patch.object(core.os, "getuid", return_value=1000, create=True), \
+             patch.object(core, "install_from_verified", return_value=(False, "failed")), \
+             patch.object(core, "detect_helper") as helper, \
+             redirect_stdout(StringIO()):
+            with self.assertRaises(SystemExit) as raised:
+                core.install("sample")
+
+        self.assertEqual(raised.exception.code, 1)
+        helper.assert_not_called()
+
+    def test_makepkg_fallback_requires_explicit_opt_in(self) -> None:
+        with patch.object(core, "fetch_pkgbuild", return_value="pkgname=sample\n"), \
+             patch.object(core, "check_aur_reputation", return_value=[]), \
+             patch.object(core, "check_official_repo_conflict", return_value=None), \
+             patch.object(core, "get_diff", return_value=[]), \
+             patch.object(core, "save"), patch.object(core, "save_meta"), \
+             patch.object(core.os, "getuid", return_value=1000, create=True), \
+             patch.object(core, "install_from_verified", return_value=(False, "failed")), \
+             patch.object(core, "detect_helper", return_value="paru"), \
+             patch.object(core, "sandbox") as sandbox, \
+             redirect_stdout(StringIO()) as output:
+            core.install("sample", allow_fallback=True)
+
+        sandbox.assert_called_once_with(["paru", "-S", "sample"])
+        self.assertIn("заново скачает PKGBUILD", output.getvalue())
+
+    def test_json_update_reports_network_error_and_exits_nonzero(self) -> None:
+        with patch.object(core, "list_all", return_value=[{"pkg": "sample"}]), \
+             patch.object(core, "fetch_pkgbuild", side_effect=OSError("offline")), \
+             redirect_stdout(StringIO()) as output:
+            with self.assertRaises(SystemExit) as raised:
+                core.update_check(as_json=True)
+
+        self.assertEqual(raised.exception.code, 1)
+        payload = json.loads(output.getvalue())
+        self.assertEqual(payload["errors"], {"sample": "offline"})
+
+    def test_json_audit_reports_network_error_and_exits_nonzero(self) -> None:
+        with patch.object(core, "fetch_pkgbuild", side_effect=OSError("offline")), \
+             redirect_stdout(StringIO()) as output:
+            with self.assertRaises(SystemExit) as raised:
+                core.audit("sample", as_json=True)
+
+        self.assertEqual(raised.exception.code, 1)
+        self.assertEqual(json.loads(output.getvalue())["error"], "offline")
+
     def test_audit_json_includes_structured_risk_report(self) -> None:
         pkgbuild = "pkgname=sample\npkgver=1\npackage() { :; }\n"
         with patch.object(core, "fetch_pkgbuild", return_value=pkgbuild):
