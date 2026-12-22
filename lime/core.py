@@ -67,7 +67,7 @@ def install(pkg: str, verbose: bool = False) -> None:
     # Исправлен баг: save/save_meta вызываются ПОСЛЕ подтверждения пользователя.
     # Раньше кэш сохранялся до confirm() — пользователь отменял установку,
     # а пакет уже был помечен как "проверенный".
-    if level in ("High", "Keter"):
+    if level in ("Keter", "Die"):
         if not confirm(level, reasons):
             print(t("abort"))
             return

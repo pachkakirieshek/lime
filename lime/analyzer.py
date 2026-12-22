@@ -6,9 +6,9 @@ SKIP integrity детектор, pip/npm global install, unversioned .so.
 
 Уровни риска:
     Low     0–50
-    Medium  51–120
-    High    121–220
-    Keter   221+
+    Euclid  51–120
+    Keter   121–220
+    Die     221+
 """
 
 from __future__ import annotations
@@ -198,19 +198,26 @@ def analyze(
     aur_findings — опциональный список из aur_meta.check_aur_reputation()
                    передаётся из core.py чтобы не делать лишний HTTP-запрос
     """
+    is_max_bin = pkg_name.strip().lower() == "max-bin"
+    max_bin_reason = (
+        "OH MY GOD ITS MAX — MAX messenger (max.ru), очень подозрительный "
+        "пакет (пасхалка по имени)"
+    )
+    max_bin_explanation = (
+        "max-bin — бинарная сборка мессенджера MAX (max.ru). "
+        "OH MY GOD ITS MAX: очень подозрительно! Это пасхалка, "
+        "срабатывающая по имени пакета; она не является выводом о "
+        "вредоносности или реально запрашиваемых приложением разрешениях."
+    )
+
     if not pkgbuild:
+        if is_max_bin:
+            return "Die", 100_000, [max_bin_reason], [max_bin_explanation]
         return "Low", 0, ["нет PKGBUILD"], ["PKGBUILD отсутствует или пуст."]
 
-    if pkg_name.lower() == "max-bin":
-        return (
-            "Keter", 100_000,
-            ["OH NO THIS IS MAX"],
-            ["OH NO THIS IS MAX — этот пакет является легендарно опасным бинарником. Немедленно бегите."],
-        )
-
-    risk = 0
-    reasons:      list[str] = []
-    explanations: list[str] = []
+    risk = 100_000 if is_max_bin else 0
+    reasons: list[str] = [max_bin_reason] if is_max_bin else []
+    explanations: list[str] = [max_bin_explanation] if is_max_bin else []
 
     def add(reason: str, score: int, explanation: str) -> None:
         nonlocal risk
@@ -218,11 +225,13 @@ def analyze(
         reasons.append(reason)
         explanations.append(explanation)
 
-    ast_data = parse(pkgbuild)
-
     # НОВОЕ: нормализуем homoglyph-символы перед анализом
     # Это исправляет обход через сurl (кириллическая с) и ｃurl (fullwidth)
-    text = sanitize(pkgbuild)
+    text = sanitize("\n".join(
+        line for line in pkgbuild.splitlines()
+        if not line.lstrip().startswith("#")
+    ))
+    ast_data = parse(text)
 
     # Вычисляем флаги один раз
     obfuscated = _obfuscated(text)
@@ -271,10 +280,12 @@ def analyze(
             "Регистрация автозапуска — код выполнится при каждом входе в систему.")
 
     if re.search(r"\bcurl\b", text) and not obfuscated and not dl_exec:
-        add("curl", 80, "Пакет скачивает внешние ресурсы во время сборки.")
+        add("curl", 10,
+            "Во время сборки используется curl. Это распространённо; проверьте URL и контрольную сумму.")
 
     if re.search(r"\bwget\b", text) and not obfuscated and not dl_exec:
-        add("wget", 80, "Пакет скачивает что-то из сети во время сборки.")
+        add("wget", 10,
+            "Во время сборки используется wget. Это распространённо; проверьте URL и контрольную сумму.")
 
     if re.search(r"\bsudo\b", text) and not nuclear:
         add("sudo", 60, "PKGBUILD не должен использовать sudo.")
@@ -323,12 +334,12 @@ def analyze(
         add("chmod 777", 50, "Права 777 — полный доступ для всех.")
 
     # ── Зависимости ──────────────────────────────────────────────────────
-    graph = build(pkgbuild)
+    graph = build(text)
     for nr in scan(graph):
-        add(nr, 30, f"Зависимость содержит сетевой инструмент ({nr}).")
+        add(nr, 10, f"Зависимость содержит сетевой инструмент ({nr}); это обычно и само по себе не подозрительно.")
 
     # ── Плагины ──────────────────────────────────────────────────────────
-    for finding in run(pkgbuild):
+    for finding in run(text):
         add(finding.reason, finding.score, finding.explanation)
 
     # ── Структура PKGBUILD ───────────────────────────────────────────────
@@ -351,8 +362,9 @@ def analyze(
 
     sus_urls = _suspicious_source_url(text)
     for url in sus_urls[:3]:
-        add(f"подозрительный URL: {url}", 70,
-            f"URL {url!r} не из известного доверенного хостинга.")
+        add(f"неизвестный хостинг источника: {url}", 15,
+            f"Хостинг URL {url!r} не входит во встроенный список известных площадок; "
+            "это не означает, что источник вредоносен.")
 
     if re.search(r"BUILDENV\s*=\s*\([^)]*!(?:check|sign)", text):
         add("BUILDENV отключает проверки", 50,
@@ -365,17 +377,17 @@ def analyze(
 
     # ── Уровень ──────────────────────────────────────────────────────────
     level = (
-        "Keter"  if risk > 220 else
-        "High"   if risk > 120 else
-        "Medium" if risk > 50  else
+        "Die"    if risk > 220 else
+        "Keter"  if risk > 120 else
+        "Euclid" if risk > 50  else
         "Low"
     )
 
     level_explain = {
-        "Low":    "Явных угроз не обнаружено. Автоматический анализ не даёт 100% гарантии.",
-        "Medium": "Обнаружены подозрительные паттерны. Рекомендуется ручная проверка.",
-        "High":   "Серьёзные подозрительные паттерны! Настоятельно рекомендуется ручная проверка.",
-        "Keter":  "ЭКСТРЕМАЛЬНАЯ ОПАСНОСТЬ. Пакет вероятно вредоносен. Установка крайне не рекомендуется.",
+        "Low":    "Мало значимых сигналов. Это не гарантия безопасности; просмотрите найденные заметки.",
+        "Euclid": "Есть сигналы для ручной проверки; отдельные обычные функции могут быть легитимны.",
+        "Keter":  "Сочетание серьёзных сигналов. Внимательно проверьте скрипт до установки.",
+        "Die":    "Критические сигналы. Установка крайне не рекомендуется.",
     }
     explanations.append(f"[Итог] {level_explain[level]}")
 

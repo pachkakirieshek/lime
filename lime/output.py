@@ -27,16 +27,16 @@ WHT = "\033[97m"     # white
 
 _LEVEL_COLOR = {
     "Low":    GRN,
-    "Medium": YEL,
-    "High":   RED,
-    "Keter":  RED + B,
+    "Euclid": YEL,
+    "Keter":  RED,
+    "Die":    RED + B,
 }
 
 _LEVEL_ICON = {
     "Low":    "✓",
-    "Medium": "⚠",
-    "High":   "✗",
-    "Keter":  "☠",
+    "Euclid": "⚠",
+    "Keter":  "✗",
+    "Die":    "☠",
 }
 
 
@@ -71,10 +71,15 @@ def format_report(
 
     if reasons:
         lines.append("")
-        lines.append(f" {_c(B, 'Обнаружено:')}")
+        finding_icon = {
+            "Low": "ℹ", "Euclid": "⚠", "Keter": "✗", "Die": "☠",
+        }.get(level, "•")
+        finding_color = _LEVEL_COLOR.get(level, YEL)
+        heading = "Заметки:" if level == "Low" else "Обнаружено:"
+        lines.append(f" {_c(B, heading)}")
         for i, reason in enumerate(reasons):
             expl = explanations[i] if i < len(explanations) else ""
-            lines.append(f"   {_c(RED, '✗')} {reason}")
+            lines.append(f"   {_c(finding_color, finding_icon)} {reason}")
             if verbose and expl and not expl.startswith("[Итог]"):
                 # Объяснение с отступом
                 wrapped = _wrap(expl, width=60, indent="       ")

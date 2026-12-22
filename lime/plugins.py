@@ -208,6 +208,56 @@ class ShellObfuscationRule(Rule):
         return hits
 
 
+class SensitiveAccessRule(Rule):
+    """Visible device/API references, not proof of runtime permissions or spying."""
+
+    _COMMAND = r"(?:^|[;|&({]\s*|\$\(\s*)\s*(?:/usr/bin/)?"
+    _CHECKS = (
+        ("доступ к камере", 15,
+         _COMMAND + r"(?:v4l2-ctl|fswebcam|libcamera-(?:still|vid))\b"
+         r"|/dev/video\d+\b|org\.freedesktop\.portal\.Camera\b"),
+        ("доступ к микрофону", 15,
+         _COMMAND + r"(?:arecord|parecord|parec|pw-record)\b"
+         r"|/dev/snd/pcmC\d+D\d+c\b|--device(?:=|\s+)pulseaudio\b"),
+        ("доступ к геолокации", 15,
+         _COMMAND + r"(?:gpspipe|gpsmon)\b"
+         r"|org\.freedesktop\.(?:GeoClue2|portal\.Location)\b"),
+        ("захват экрана", 15,
+         _COMMAND + r"(?:grim|scrot|gnome-screenshot)\b"
+         r"|\bffmpeg\b[^\n;]*\bx11grab\b"
+         r"|org\.freedesktop\.portal\.(?:ScreenCast|Screenshot)\b"),
+        ("доступ к устройствам ввода", 40,
+         r"/dev/input/(?:event\d+|by-id/[^\s\"']+)"
+         r"|" + _COMMAND + r"(?:evtest|libinput\s+(?:debug-events|record))\b"
+         r"|\bxinput\s+test(?:-xi2)?\b"),
+        ("чтение: буфер обмена", 15,
+         _COMMAND + r"wl-paste\b"
+         r"|" + _COMMAND + r"xclip\s+(?:[^\n;]*\s)?-(?:o|out)\b"
+         r"|" + _COMMAND + r"xsel\s+(?:[^\n;]*\s)?--output\b"),
+        ("доступ к Secret Service", 40,
+         _COMMAND + r"secret-tool\s+(?:lookup|search|clear)\b"
+         r"|org\.freedesktop\.secrets\b"),
+        ("широкий доступ Flatpak к файлам", 30,
+         r"--filesystem(?:=|\s+)(?:host|home)(?=[:\s\"';&|)}]|$)"),
+        ("широкий доступ Flatpak к устройствам", 30,
+         r"--device(?:=|\s+)all(?=[:\s\"';&|)}]|$)"),
+    )
+
+    def check(self, text: str) -> list[Finding]:
+        return [
+            Finding(
+                f"возможный индикатор: {reason}", score,
+                f"Найдено: {match.group(0).strip()}. "
+                "Это сигнатура устройства, команды или разрешения в PKGBUILD; "
+                "она не доказывает слежку или выданный доступ приложению. "
+                "Для ожидаемой функции приложения это может быть нормально.",
+            )
+            for reason, score, pattern in self._CHECKS
+            for match in [re.search(pattern, text, re.M)]
+            if match is not None
+        ]
+
+
 PLUGINS: list[Rule] = [
     SSHRule(),
     CronRule(),
@@ -217,6 +267,7 @@ PLUGINS: list[Rule] = [
     GPGKeyImportRule(),
     EnvPoisoningRule(),
     ShellObfuscationRule(),
+    SensitiveAccessRule(),
 ]
 
 

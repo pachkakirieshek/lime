@@ -1,87 +1,129 @@
 ## Lime
 
 
-**Lime** is a security-focused wrapper over Arch Linux AUR helpers (`paru`, `yay`). It intercepts the installation process, performs deep static analysis and heuristic auditing of `PKGBUILD` files before compilation, assigns a granular risk score, and prevents unsafe code execution in your system.
+**Lime** is a Python CLI wrapper for Arch Linux AUR helpers (`paru`, `yay`). It applies static heuristics to `PKGBUILD` files and reports risk signals before installation. It can ask for confirmation on higher-risk results. Static analysis cannot guarantee that a package is safe.
 
-> 🛡️ **Stop blindly trusting the AUR.** Lime automates build script auditing, highlighting backdoors, obfuscated code, and destructive operations before they ever touch your system.
+> 🛡️ **Read before you build.** Lime highlights selected suspicious patterns so you can decide what needs a closer look.
 
 ---
 
 ##  Key Features & Advantages
 
-*  **Anti-TOCTOU (Time-of-Check to Time-of-Use) Protection:** Lime mitigates race condition attacks by fetching and validating the `PKGBUILD` SHA-256 hash twice—once during analysis and *strictly right before* handing execution over to the package manager. Attackers cannot swap the payload while you are reading the report.
+*  **Verified build copy:** The `makepkg` path builds a local copy of the analyzed `PKGBUILD`. If that path fails, the `paru`/`yay` fallback fetches the package independently and does not preserve this guarantee.
 
-*  **Unicode Homoglyph Mitigation:** Built-in string sanitization maps identical-looking non-ASCII characters (e.g., Cyrillic `с` instead of Latin `c`) and strips hidden `zero-width` spaces or soft hyphens. This prevents bad actors from evading regex pattern detection.
+*  **Unicode normalization:** The analyzer maps a selected set of visually similar characters and removes several zero-width characters. This can help selected pattern checks, but is not a complete Unicode defense.
 
-* **Deep Multi-Tier Dependency Parsing:** Unlike basic tools that only scan standard `depends=()`, Lime extracts, flattens, and analyzes all dependency types: `depends`, `makedepends`, `checkdepends`, and `optdepends` to catch hidden network tools (`curl`, `wget`) sneaked into check or build stages.
+* **Dependency scanning:** Lime uses lightweight pattern matching to inspect declared `depends`, `makedepends`, `checkdepends`, and `optdepends` entries for selected network tools. This is not a complete shell or dependency analysis.
 
-*  **Plugin-Based Extensibility:** The auditing engine is completely decoupled and class-based. Security rules (e.g., cron persistence, unauthorized SSH key access, raw base64 injection, suspicious network requests) can be added or adjusted seamlessly without altering the core logic.
+*  **Rule checks:** `plugins.py` contains class-based checks for SSH access, cron, systemd, network listeners, environment changes, shell obfuscation, and sensitive-resource indicators. Other heuristics are in `analyzer.py`.
 
-*  **Diff-Based Tampering Detection:** Caches previous analysis metadata. When a package updates, Lime automatically tracks and prints a precise diff of structural changes to detect malicious update tampering.
+*  **Change warnings:** Lime compares a fetched `PKGBUILD` with the cached copy and reports selected suspicious additions. This is a heuristic warning, not a complete tampering detector.
 
-*  **Zero External Dependencies:** Built entirely using the
+*  **Runtime dependencies:** Lime requires Python 3.9 or newer and the `requests` package. It is installed as a Python CLI, not as a standalone binary.
 
-* **Python Standard Library** (`stdlib-only`). It introduces zero supply-chain risk, compiles cleanly into a standalone binary (`lime-bin`), and runs lightning-fast.
-
-*  **Native Multi-Language Support:** Full English and Russian localization natively supported and configured on the fly via environment variables.
+*  **Language selection:** Some interface strings support English and Russian through the `LIME_LANG` environment variable. Not all output is localized yet.
 
 ---
 
 ## 📦 Installation
 
-The package is available in the **AUR**. You can install it using your preferred AUR helper:
+The package is available in the **AUR**. Install it using your preferred AUR helper:
 
+```bash
 yay -S lime-bin
 # or
 paru -S lime-bin
-💻 UsageLime serves as a drop-in secure replacement for your standard installation commands.Install a package (Safe Wrapper Mode)Bashlime package-name
-# or using standard flags
+```
+
+## Usage
+
+Install a package:
+
+```bash
+lime package-name
 lime -S package-name
+```
 
-## Audit only (No installation)
-If you want to quickly inspect a package structure and risk score without triggering compilation or pacman audit package-name
-List cached profiles
-View all audited and cached packages with their respective risk levels list
-Check cached packages for updates Verify if any of your previously analyzed packages have changed in the AUR remote repository update
-📊 Risk Scoring & Shifting PoliciesLime scores triggers dynamically and aggregates them into four discrete danger.
+Audit without installing, list cached reports, check for changed PKGBUILDs, or purge old cache files:
 
-Tier Description System Policy
+```bash
+lime audit package-name
+lime list
+lime update
+lime purge
+```
 
-🟢 LOW: Clean package. Standard build routines detected.Continues to installation automatically.
+`--json` emits one JSON document for `audit`, `list`, `update`, and `purge`. It is not supported for installation commands.
 
-🟡 MEDIUM: Suspicious utilities or unusual structures found (e.g., untypical curl, sudo usage).Prints warnings, requires general confirmation.
+Use `lime audit package-name --verbose` for explanations. Installation skips analysis
+for built-in whitelisted package names; `audit` still runs the checks.
 
-🔴 HIGH: Dangerous persistence mechanisms or critical file modifications (e.g., cron, config overwrites).Halts execution, prompts explicit warning.
+## Risk levels
 
-💀 KETER: Maximum destructive threat level (e.g., ~/.ssh access, suspicious rm -rf combinations).
+| Level | Meaning | Install behavior |
+| --- | --- | --- |
+| Low (0–50) | Few significant heuristic signals | Continues automatically; review any listed notes |
+| Euclid (51–120) | Signals that merit a manual look | Continues with warnings |
+| Keter (121–220) | Serious combination of signals | Requires confirmation |
+| Die (221+) | Critical signal(s), such as a filesystem-destruction command | Requires confirmation |
 
-Strictly blocks execution; requires explicit bypass.
+Lime looks for explicit PKGBUILD indicators of camera, microphone, location,
+screen capture, input-device, clipboard, and Secret Service access. It also
+reports broad Flatpak device and filesystem permissions. These are low-weight
+heuristic hints. A match does not prove that an installed app requests runtime
+permission or spies on you. References only in full-line comments are ignored.
+Ordinary `curl`/`wget` references and unfamiliar download hosts carry less weight
+than execution of downloaded code. These scores are heuristics, not probabilities.
 
-## 🛠️ Project Architecture Plaintext
-📂 lime/
-core.py         # Main entrypoint (install, audit, list, update commands + TOCTOU validation)
-analyzer.py     # Static heuristic and risk scoring engine
-plugins.py      # Decoupled class-based security rules (SSH, Cron, Base64 detection)
-homoglyph.py    # String sanitization mapping and Unicode defense
-graph.py        # Complete dependency tree extraction and validation
-diff.py         # Incremental shift and update mutation analysis
-sandbox.py      # Subprocess handling with execution timeouts
-locale.py       # Localization system (RU / EN toggle via LIME_LANG)
-output.py       # Beautiful, dependency-free ANSI colored terminal UI output
- 
+The AUR package `max-bin` is the binary MAX messenger. Lime gives that package
+a `Die` result as a name-based Easter egg (`OH MY GOD ITS MAX`). This is not a
+claim that Lime proved the package malicious. Lime still reports other findings
+from its `PKGBUILD`.
+
+## Project structure
+
+| Module | Role |
+| --- | --- |
+| `core.py` | Install, audit, list, and update commands |
+| `analyzer.py` | Static heuristics and risk scoring |
+| `plugins.py` | Additional PKGBUILD checks |
+| `graph.py` | Declared dependency scanning |
+| `diff.py` | Heuristic warnings for selected PKGBUILD changes |
+| `sandbox.py` | Subprocess timeouts; Bubblewrap is not implemented in this checkout |
+| `output.py` | Terminal reports and cached-package listing |
+
 ## 🌐 Localization
 
-The CLI interface adapts automatically to your environment locale. You can override the language at any time using the LIME_LANG environment variable:Bashexport LIME_LANG=en  # Enforce English interface
+Some CLI strings support English and Russian. Set `LIME_LANG` to select a language:
+
+```bash
+export LIME_LANG=en
 export LIME_LANG=ru  # Enforce Russian interface
+```
 
-## 🤝 Contributing 
+## 🤝 Contributing
 
-Pull requests are highly appreciated! To add a new security heuristic, simply inherit from the base Rule class inside plugins.py:Pythonclass MyCustomSecurityRule(Rule):
+To add a heuristic, inherit from `Rule` in `lime/plugins.py`:
+
+```python
+from lime.plugins import Finding, Rule
+
+
+class MyCustomSecurityRule(Rule):
     def check(self, text: str) -> list[Finding]:
-        # Implement your PKGBUILD string parsing logic here
-        ...
+        return []
+```
+
 ## ⚠️ Disclaimer 
-Lime does NOT guarantee absolute safety against 0-day obfuscation vectors. It serves as an automated heuristic static layer of defense. It should complement, not completely replace, manual code verification and system trust evaluations.
+Lime does not guarantee that a package is safe. Its static checks can miss
+obfuscated or dynamically generated behavior and can report benign patterns.
+Review the `PKGBUILD` and source before installation.
+
+Run the tests with:
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 
 
@@ -834,9 +876,9 @@ Congratulations, you found the hidden boss room. Since some of you spent your we
  • Yes, I read the actual technical feedback. Beneath the 99% noise about punctuation and emojis (and people completely missing the Disclaimer right above this section), a few sharp folks pointed out genuine architectural flaws.
  
  • So I fixed them. Lime has officially moved past the hobby-MVP stage:
-	 • Real Sandboxing: The mock subprocess wrapper is gone, replaced with actual kernel-level Bubblewrap (bwrap) isolation.
+  • Subprocess wrapper: helper commands use timeouts. Bubblewrap isolation is not implemented; requesting it fails closed instead of silently running without isolation.
 	 • No More Regex Illusions: The pattern matching is clearly documented for what it is, and I added ShellObfuscationRule specifically to catch that $foo$bar$baz$qux dynamic variable trick you guys flexed in the comments.
-	 • TOCTOU Window Closed: Instead of double-hashing, Lime now clones the verified PKGBUILD into a secured /tmp/ directory and forces makepkg to build strictly from there.
+  • Verified build copy: the makepkg path builds the locally saved, analyzed PKGBUILD. The paru/yay fallback fetches independently, so this does not eliminate every race condition.
 (Meanwhile, somewhere out there, a student who legitimately uses em-dashes just failed an automated AI detector, and a grandma got banned for using too many emojis).
 
 Look, I get the skepticism around "AI slop." Nobody wants unverified, copy-pasted garbage—especially in security tools. But let’s be real for a second and look at the peak irony here:

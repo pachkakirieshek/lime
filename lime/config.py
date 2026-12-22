@@ -19,9 +19,9 @@ DEFAULTS: dict = {
     },
     "risk": {
         # При каком уровне прерывать без подтверждения (None = никогда)
-        "abort_level": "Keter",
+        "abort_level": "Die",
         # При каком уровне спрашивать подтверждение
-        "confirm_level": "High",
+        "confirm_level": "Keter",
     },
     "whitelist": {
         # Дополнительные пакеты пользователя (добавляются к встроенному WHITELIST)

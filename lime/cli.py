@@ -20,7 +20,7 @@ import sys
 from .core   import install, audit, list_cached, update_check
 from .cache  import purge_old
 from .locale import t
-from .output import _c, B, CYN, DIM, GRN
+from .output import _c, B, CYN, DIM, GRN, YEL, RED
 
 
 _HELP = f"""
@@ -44,10 +44,10 @@ _HELP = f"""
   NO_COLOR=1             отключить цветной вывод
 
 {_c(B, 'УРОВНИ РИСКА')}
-  {_c(GRN, 'Low')}     — явных угроз не обнаружено
-  ⚠ Medium — подозрительные паттерны, рекомендуется проверка
-  ✗ High   — серьёзные угрозы, требуется ручная проверка
-  ☠ Keter  — экстремальная опасность, установка не рекомендуется
+  {_c(GRN, 'Low')}     — мало значимых сигналов; это не гарантия безопасности
+  {_c(YEL, 'Euclid')}  — сигналы для ручной проверки
+  {_c(RED, 'Keter')}   — серьёзное сочетание сигналов, нужно подтверждение
+  {_c(RED, 'Die')}     — критические сигналы, установка крайне не рекомендуется
 """
 
 
